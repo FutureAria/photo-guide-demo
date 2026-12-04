@@ -248,6 +248,18 @@ input[type=range]:focus-visible{outline:3px solid #86c9b0;outline-offset:2px;bor
 .tapguide{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:var(--acc-soft);color:var(--acc-d);border-radius:14px;padding:10px 12px;margin-bottom:10px;font-weight:700;font-size:15px}
 .tapguide.done{background:var(--chip-bg);color:var(--mute)}
 .tapguide .yb{min-height:38px;padding:0 12px;font-size:14px}
+
+.lvl{display:block}
+.lvl.flat{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.lvl.flat .lvl-row{flex-direction:column;gap:2px;margin:0}
+.lvl-bub{display:none;position:relative;flex:none;width:60px;height:60px;border-radius:50%;background:rgba(255,255,255,.16);border:2px solid rgba(255,255,255,.55)}
+.lvl-bub::before,.lvl-bub::after{content:"";position:absolute;background:rgba(255,255,255,.35)}
+.lvl-bub::before{left:50%;top:6px;bottom:6px;width:1px}
+.lvl-bub::after{top:50%;left:6px;right:6px;height:1px}
+.bub-zone{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:50%;background:rgba(80,210,150,.55)}
+.lvl-dot.bub{margin:-8px 0 0 -8px;z-index:2}
+.tap-circle{position:absolute;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;border:3px dashed #23d18b;box-shadow:0 0 0 1.5px rgba(0,0,0,.35);pointer-events:none}
+.vf-tag{top:48px;right:10px;left:auto;bottom:auto}
 </style>
 </head>
 <body>
@@ -347,7 +359,17 @@ function scene(o){
   s+='</svg>';
   return s;
 }
+function guideTop(){
+  var s='<svg class="vf-guide" viewBox="0 0 300 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true">';
+  s+='<path fill-rule="evenodd" d="M30 200a120 120 0 1 0 240 0a120 120 0 1 0 -240 0Z M90 200a60 60 0 1 0 120 0a60 60 0 1 0 -120 0Z" fill="rgba(35,209,139,.22)"/>';
+  s+='<circle cx="150" cy="200" r="120" fill="none" stroke="#23d18b" stroke-width="1.5"/><circle cx="150" cy="200" r="60" fill="none" stroke="#23d18b" stroke-width="1.5"/>';
+  s+='<circle cx="150" cy="200" r="90" fill="rgba(255,255,255,.08)" stroke="rgba(0,0,0,.35)" stroke-width="6"/><circle cx="150" cy="200" r="90" fill="none" stroke="#23d18b" stroke-width="3" stroke-dasharray="9 7"/>';
+  s+='<line x1="150" y1="186" x2="150" y2="214" stroke="#fff" stroke-opacity=".7" stroke-width="1.5"/><line x1="136" y1="200" x2="164" y2="200" stroke="#fff" stroke-opacity=".7" stroke-width="1.5"/>';
+  s+='<rect x="8" y="50" width="82" height="44" rx="8" fill="rgba(20,28,24,.72)"/><text x="49" y="69" text-anchor="middle" font-size="11" fill="#fff" font-family="sans-serif" font-weight="700">뚜껑 테두리가</text><text x="49" y="84" text-anchor="middle" font-size="11" fill="#fff" font-family="sans-serif" font-weight="700">이 띠 안에</text></svg>';
+  return s;
+}
 function guide(view){
+  if(view==='top')return guideTop();
   var p=outlinePath(view), tr=place(view,.65), s='<svg class="vf-guide" viewBox="0 0 300 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true">';
   s+='<line x1="150" y1="8" x2="150" y2="392" stroke="#fff" stroke-opacity=".5" stroke-dasharray="3 6"/>';
   s+='<rect x="0" y="44" width="300" height="56" fill="rgba(35,209,139,.22)"/><line x1="0" y1="44" x2="300" y2="44" stroke="#23d18b" stroke-width="1.5"/><line x1="0" y1="100" x2="300" y2="100" stroke="#23d18b" stroke-width="1.5"/>'+
@@ -372,7 +394,7 @@ var CUTS=[
   good:{view:'capTip',tilt:0,size:.66,paper:true,ruler:true,sharp:true},goodNote:'막대 끝 솜까지 다 보여요',
   bad:{view:'capTip',tilt:0,size:.28,paper:true,ruler:true,sharp:true},badNote:'너무 작으면 막대 길이를 못 재요'},
  {title:'위에서 내려다보기',short:'위에서',view:'top',
-  how:'이 컷만 위에서 찍어요. 뚜껑 줄무늬가 몇 개인지 세려는 거예요. 핸드폰을 바닥과 평평하게 들고 뚜껑 윗면을 가운데에 맞춰요.',
+  how:'이 컷만 위에서 찍어요. 뚜껑 줄무늬가 몇 개인지 세려는 거예요. 핸드폰을 바닥과 평평하게, 화면이 위를 보게 들고 병 바로 위에서, 뚜껑 테두리를 동그라미 띠 안에 맞춰요.',
   good:{view:'top',tilt:0,size:.6,paper:true,ruler:true,sharp:true},goodNote:'똑바로 위에서, 줄무늬가 다 보여요',
   bad:{view:'closed',tilt:0,size:.6,paper:true,ruler:true,sharp:true},badNote:'옆에서 찍으면 줄무늬를 못 세요'},
  {title:'옆으로 90° 돌려 정면',short:'옆면',view:'side',
@@ -394,7 +416,7 @@ function pairHTML(i){
 
 /* ---------- 상태 ---------- */
 var S={screen:'A',cut:0,shots:[],dims:{h:'',d:'',c:''},file:'',req:false,
-  sensor:{on:false,beta:0},cam:{state:'unknown',stream:null},live:{bg:true,blur:true},timer:null};
+  sensor:{on:false,beta:0,gamma:0},demo:{pitch:6,roll:-4},cam:{state:'unknown',stream:null},live:{bg:true,blur:true},timer:null};
 var $main=document.getElementById('main');
 var video=document.createElement('video');video.setAttribute('playsinline','');video.muted=true;video.autoplay=true;
 /* 기본 카메라 앱(또는 파일 고르기)용 입력칸 — 화면 밖에 숨겨 둠 */
@@ -403,7 +425,6 @@ fileIn.setAttribute('aria-hidden','true');fileIn.tabIndex=-1;fileIn.style.cssTex
 document.body.appendChild(fileIn);
 
 function isLive(){return S.cam.state==='ready';}
-function sensorTilt(cut){return cut===3?S.sensor.beta:S.sensor.beta-90;}
 function isTouch(){try{return window.matchMedia('(pointer:coarse)').matches;}catch(e){return false;}}
 function fmtA(a){var v=Math.round(a*10)/10;return (v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(1)+'°';}
 function evaluate(cut,m){
@@ -437,11 +458,12 @@ var oriOn=false;
 function startOri(){
   if(oriOn)return;
   function attach(){oriOn=true;window.addEventListener('deviceorientation',function(ev){
-    if(ev.beta==null)return; S.sensor.on=true;S.sensor.beta=ev.beta;if(S.screen==='B')updateB();});}
+    if(ev.beta==null)return; var first=!S.sensor.on;S.sensor.on=true;S.sensor.beta=ev.beta;S.sensor.gamma=ev.gamma||0;if(S.screen==='B'){if(first)buildCtl();updateB();}});}
   try{
-    if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){
-      DeviceOrientationEvent.requestPermission().then(function(r){if(r==='granted')attach();}).catch(function(){});
-    }else if('DeviceOrientationEvent' in window){attach();}
+    if('DeviceOrientationEvent' in window){
+      attach();   /* 먼저 귀를 열어 두고, iOS 처럼 허락이 필요한 곳은 허락을 따로 청한다 */
+      if(typeof DeviceOrientationEvent.requestPermission==='function'){try{DeviceOrientationEvent.requestPermission().catch(function(){});}catch(e2){}}
+    }
   }catch(e){}
 }
 function analyse(){
@@ -517,7 +539,17 @@ function calcSharp(cv,pts){
   return {ok:v1>=TH.minLap&&ratio<TH.ratio,ratio:ratio,v1:v1};
 }
 /* 사람이 누른 두 점으로 크기·가운데·기울기를 계산 */
+function geomCircle(sh){
+  var W=sh.cv.width,H=sh.cv.height,c=sh.pts[0],e=sh.pts[1],r=Math.sqrt(Math.pow((e[0]-c[0])*W,2)+Math.pow((e[1]-c[1])*H,2));
+  return {size:2*r/Math.min(W,H),centered:Math.abs(c[0]-.5)<=.15&&Math.abs(c[1]-.5)<=.2,r:r};
+}
+function sharpPts(sh){
+  if(sh.cut!==3)return sh.pts;
+  var W=sh.cv.width,H=sh.cv.height,g=geomCircle(sh),c=sh.pts[0],rx=g.r/W,ry=g.r/H;
+  return [[c[0]-rx,c[1]-ry],[c[0]+rx,c[1]+ry]];
+}
 function geom(sh){
+  if(sh.cut===3)return geomCircle(sh);
   var W=sh.cv.width,H=sh.cv.height,p=sh.pts,dx=(p[1][0]-p[0][0])*W,dy=(p[1][1]-p[0][1])*H,vert=Math.abs(dy)>=Math.abs(dx),size,tilt;
   if(vert){if(dy<0){dx=-dx;dy=-dy;}size=dy/H;tilt=Math.atan(dx/dy)*180/Math.PI;}
   else{if(dx<0){dx=-dx;dy=-dy;}size=dx/W;tilt=Math.atan(dy/dx)*180/Math.PI;}
@@ -525,14 +557,18 @@ function geom(sh){
   return {size:size,tilt:tilt,centered:Math.abs(mx-.5)<=.15&&Math.abs(my-.5)<=.2,vert:vert};
 }
 function evaluatePhoto(sh){
-  var cut=sh.cut,a=sh.a,has=sh.pts.length===2,g=has?geom(sh):null,it=[],askPt='병 위끝 → 아래끝을 사진에서 눌러 주세요';
-  /* 기울기 */
-  if(cut===3||cut===5){it.push({k:'tilt',label:'수평',st:'ok',msg:cut===3?'위에서 찍는 컷이라 기울기는 보지 않아요':'라벨·도면 컷은 기울기를 보지 않아요'});}
+  var cut=sh.cut,a=sh.a,has=sh.pts.length===2,g=has?geom(sh):null,it=[],askPt=cut===3?'뚜껑 가운데 → 테두리를 사진에서 눌러 주세요':'병 위끝 → 아래끝을 사진에서 눌러 주세요';
+  /* 기울기·자세: 센서가 있으면 찍는 순간의 자세, 없으면(②③⑤⑥ 컷) 사진 속 병의 기울기 */
+  if(a.sensor&&a.post){
+    var q=a.post,lb=cut===3?'평평':'수평';
+    it.push({k:'tilt',label:lb,st:q.ok?'ok':'no',msg:q.ok?(cut===3?'핸드폰이 바닥과 평평했어요':'핸드폰이 눈높이로 수평이었어요')+'(앞뒤 '+fmtA(q.pitch)+' · 좌우 '+fmtA(q.roll)+')':q.msg+' 다시 찍어 주세요.'});
+  }else if(cut===3){it.push({k:'tilt',label:'평평',st:'ok',msg:'위에서 찍는 컷이라 사진으로는 기울기를 보지 않아요'});}
+  else if(cut===5){it.push({k:'tilt',label:'수평',st:'ok',msg:'라벨·도면 컷은 사진으로 기울기를 보지 않아요'});}
   else{
-    var t=a.sensor?a.tilt:(has?g.tilt:null);
+    var t=has?g.tilt:null;
     if(t==null){it.push({k:'tilt',label:'수평',st:'ask',msg:askPt});}
-    else{var ok=Math.abs(Math.round(t*10)/10)<=3,tag=a.sensor?'':'(사진으로 짐작)';
-      it.push({k:'tilt',label:'수평',st:ok?'ok':'no',msg:ok?'기울기 약 '+fmtA(t)+' — 좋아요'+tag:'병이 약 '+fmtA(t)+' 기울어 보여요'+tag+'. 병 가운데 높이에서 수평으로 들고 다시 찍어 주세요'});}
+    else{var ok=Math.abs(Math.round(t*10)/10)<=3;
+      it.push({k:'tilt',label:'수평',st:ok?'ok':'no',msg:ok?'기울기 약 '+fmtA(t)+' — 좋아요(사진으로 짐작)':'병이 약 '+fmtA(t)+' 기울어 보여요(사진으로 짐작). 병 가운데 높이에서 수평으로 들고 다시 찍어 주세요'});}
   }
   /* 배경 */
   it.push({k:'bg',label:'배경',st:a.bg?'ok':'no',msg:a.bg?'흰 종이 배경이에요':'배경이 흰 종이가 아니에요 — '+a.why.slice(0,2).join(', ')+'. 흰 종이를 깔아 주세요'});
@@ -544,7 +580,12 @@ function evaluatePhoto(sh){
   /* 크기·가운데 */
   if(cut===5){it.push({k:'size',label:'크기',st:'ok',msg:'라벨·도면 컷은 크기를 보지 않아요'});}
   else if(!has){it.push({k:'size',label:'크기',st:'ask',msg:askPt});}
-  else{
+  else if(cut===3){
+    var pc=Math.round(g.size*100),okc=g.size>=.4&&g.size<=.8;
+    if(!okc)it.push({k:'size',label:'크기',st:'no',msg:g.size<.4?'뚜껑 지름이 화면 짧은 변의 약 '+pc+'% 로 작아요. 조금 더 가까이 가 주세요':'뚜껑 지름이 화면 짧은 변의 약 '+pc+'% 로 너무 커요. 조금 뒤로 물러나 주세요'});
+    else if(!g.centered)it.push({k:'size',label:'크기',st:'no',msg:'크기는 맞지만(약 '+pc+'%) 뚜껑이 가운데에서 벗어났어요. 뚜껑을 화면 가운데에 놓아 주세요'});
+    else it.push({k:'size',label:'크기',st:'ok',msg:'뚜껑 지름이 화면 짧은 변의 약 '+pc+'% 이고 가운데에 있어요 — 딱 좋아요'});
+  }else{
     var p=Math.round(g.size*100),okS=g.size>=.5&&g.size<=.8;
     if(!okS)it.push({k:'size',label:'크기',st:'no',msg:g.size<.5?'병이 화면의 약 '+p+'% 로 작아요. 조금 더 가까이 가 주세요':'병이 화면의 약 '+p+'% 로 너무 커요. 조금 뒤로 물러나 주세요'});
     else if(!g.centered)it.push({k:'size',label:'크기',st:'no',msg:'크기는 맞지만(약 '+p+'%) 가운데에서 벗어났어요. 병을 화면 가운데에 놓아 주세요'});
@@ -565,7 +606,7 @@ function statusText(sh){
 }
 function finishPhoto(cv,live){
   var b=bgCheck(cv),a={bg:b.ok,why:b.why,m:b.m};
-  if(live&&S.sensor.on){a.sensor=true;a.tilt=sensorTilt(S.cut);}
+  if(live&&S.sensor.on){a.sensor=true;a.post=posture(S.cut);}
   var sh={url:cv.toDataURL('image/jpeg',.85),cv:cv,a:a,pts:[],ruler:null,cut:S.cut,sharp:null};
   if(S.cut===5)sh.sharp=calcSharp(cv,null);
   S.shots[S.cut]=sh;go('C');
@@ -629,11 +670,32 @@ function renderA(){
 
 /* B: 찍기 */
 function noteText(){return isTouch()?'찍기를 누르면 핸드폰 카메라가 열려요':'찍기를 누르면 사진 파일을 고를 수 있어요';}
+/* 핸드폰 자세. 센서(beta·gamma)로 중력 방향을 구해서 화면 방향(세로/가로)과 상관없이 계산한다.
+   ①②③⑤⑥ 컷: 핸드폰을 세우고 눈높이 수평 — 카메라 방향이 수평(앞뒤 ±3°), 좌우로도 안 기울기(±3°).
+   ④ 컷: 핸드폰을 바닥과 평평하게, 화면이 위를 보게 — 앞뒤·좌우 ±5°. */
+function posture(cut){
+  var p,r,face=true,real=S.sensor.on,flat=cut===3;
+  if(real){
+    var b=S.sensor.beta*Math.PI/180,g=S.sensor.gamma*Math.PI/180;
+    var xz=-Math.cos(b)*Math.sin(g),yz=Math.sin(b),zz=Math.cos(b)*Math.cos(g);   /* 핸드폰 x·y·z 축이 위(하늘)를 향하는 정도 */
+    function deg(v){return Math.asin(Math.max(-1,Math.min(1,v)))*180/Math.PI;}
+    if(flat){face=zz>0;p=deg(yz);r=deg(xz);}
+    else{p=deg(-zz);r=Math.abs(yz)>=Math.abs(xz)?deg(xz):deg(yz);}   /* p: 카메라가 위(+)·아래(−)를 봄 / r: 사진이 옆으로 기울어진 정도 */
+  }else{p=S.demo.pitch;r=S.demo.roll;}
+  var lim=flat?5:3,rp=Math.round(p*10)/10,rr=Math.round(r*10)/10,ok=face&&Math.abs(rp)<=lim&&Math.abs(rr)<=lim,msg='';
+  if(!face)msg='화면이 위를 보게(카메라가 아래를 향하게) 들어 주세요.';
+  else if(flat){if(Math.abs(rp)>lim||Math.abs(rr)>lim)msg='핸드폰을 바닥과 평평하게 맞춰 주세요(앞뒤 '+fmtA(p)+' · 좌우 '+fmtA(r)+', 각각 ±5° 안).';}
+  else if(Math.abs(rp)>lim)msg='카메라가 '+(p>0?'위':'아래')+'를 보고 있어요('+fmtA(p)+'). 병 가운데 높이에서 수평으로 맞춰 주세요(±3° 안).';
+  else if(Math.abs(rr)>lim)msg='핸드폰이 옆으로 기울었어요('+fmtA(r)+'). 똑바로 세워 주세요(±3° 안).';
+  return {pitch:p,roll:r,face:face,lim:lim,ok:ok,msg:msg,real:real,flat:flat};
+}
 function vfHTML(){
-  var live=isLive();
   return '<div class="vf" id="vf"><div class="vf-media" id="vfm"></div>'+guide(CUTS[S.cut].view)+
     '<div class="vf-note" id="vfnote" style="display:none"></div>'+
-    (live?'<div class="lvl" id="lvl"><div class="lvl-row"><span id="lvlt">수평</span><span id="lvla">0.0°</span></div><div class="lvl-track"><i class="lvl-zone"></i><b class="lvl-dot" id="lvld"></b></div></div>':'<span class="vf-tag">예시 장면</span>')+'</div>';
+    (isLive()?'':'<span class="vf-tag">예시 장면</span>')+
+    '<div class="lvl" id="lvl"><div class="lvl-row"><span id="lvlt">눈높이 수평</span><span id="lvla"></span></div>'+
+    '<div class="lvl-track" id="lvlbar"><i class="lvl-zone"></i><b class="lvl-dot" id="lvld"></b></div>'+
+    '<div class="lvl-bub" id="lvlbub"><i class="bub-zone"></i><b class="lvl-dot bub" id="bubd"></b></div></div></div>';
 }
 function renderB(){
   var c=CUTS[S.cut];
@@ -654,42 +716,62 @@ function renderB(){
 }
 function buildCtl(){
   var el=document.getElementById('ctl');if(!el)return;
+  var flat=S.cut===3,h='';
   if(isLive()){
-    el.innerHTML='<h3>찍은 뒤에 확인해요</h3><p class="small" style="margin:0">찍으면 화면이 사진을 바로 검사해요. 자가 보이는지는 찍은 뒤에 직접 눌러 알려 주세요.</p>';
+    h='<h3>찍은 뒤에 확인해요</h3><p class="small" style="margin:0 0 4px">찍으면 화면이 사진을 바로 검사해요. 자가 보이는지는 찍은 뒤에 직접 눌러 알려 주세요.</p>';
   }else{
-    el.innerHTML='<h3>이렇게 찍어요</h3><ol class="steps-how"><li>흰 종이를 깔고, 병 옆에 자를 세워 놓아요.</li><li>찍기를 누르면 '+(isTouch()?'핸드폰 카메라가':'카메라(또는 사진 파일 고르기)가')+' 열려요.</li><li>찍은 사진을 화면이 바로 검사해서, 고칠 곳을 알려 드려요.</li></ol>';
+    h='<h3>이렇게 찍어요</h3><ol class="steps-how"><li>흰 종이를 깔고, 병 옆에 자를 세워 놓아요.</li><li>찍기를 누르면 '+(isTouch()?'핸드폰 카메라가':'카메라(또는 사진 파일 고르기)가')+' 열려요.</li><li>찍은 사진을 화면이 바로 검사해서, 고칠 곳을 알려 드려요.</li></ol>';
   }
+  if(!S.sensor.on){
+    h+='<div class="demo-lvl"><h3 style="margin-top:14px">수평계 연습(예시)</h3><p class="small">이 기기는 기울기를 읽지 못해서, 움직여 보며 수평계를 익혀요. '+(flat?'바닥과 평평하게 들고 화면이 위를 보는 자세예요.':'핸드폰을 세워 눈높이로 들었을 때의 자세예요.')+'</p>'+
+      slider('pitch','앞뒤',-25,25,.5,S.demo.pitch,fmtA(S.demo.pitch))+slider('roll','좌우',-25,25,.5,S.demo.roll,fmtA(S.demo.roll))+'</div>';
+  }
+  el.innerHTML=h;
 }
+function slider(k,l,min,max,st,v,txt){return '<label class="sl"><span>'+l+'</span><input type="range" data-demo="'+k+'" min="'+min+'" max="'+max+'" step="'+st+'" value="'+v+'" aria-label="'+l+'"><output id="o-'+k+'">'+txt+'</output></label>';}
 function chipHTML(cls,ic,label){return '<span class="chip '+cls+'"><i>'+ic+'</i>'+label+'</span>';}
 function updateB(){
   var vfm=document.getElementById('vfm');if(!vfm)return;
-  var live=isLive(),note=document.getElementById('vfnote'),chips=document.getElementById('chips'),hint=document.getElementById('hint'),shut=document.getElementById('shut');
+  var live=isLive(),flat=S.cut===3,note=document.getElementById('vfnote'),chips=document.getElementById('chips'),hint=document.getElementById('hint'),shut=document.getElementById('shut');
   if(note){if(!live){note.textContent=noteText();note.style.display='block';}else note.style.display='none';}
+  if(!live&&!vfm.firstChild)vfm.innerHTML=scene(CUTS[S.cut].good);
+  /* 수평계 — 센서가 있으면 실제 값, 없으면 연습용 슬라이더 값 */
+  var q=posture(S.cut);
+  var lvl=document.getElementById('lvl');
+  if(lvl){
+    lvl.style.display=(live&&!S.sensor.on)?'none':'';
+    lvl.className='lvl'+(flat?' flat':'');
+    var cls=q.ok?'ok':((Math.abs(q.pitch)<=q.lim*2&&Math.abs(q.roll)<=q.lim*2&&q.face)?'warn':'bad');
+    document.getElementById('lvlt').textContent=flat?'바닥과 평평하게':'눈높이 수평';
+    document.getElementById('lvla').textContent='앞뒤 '+fmtA(q.pitch)+' · 좌우 '+fmtA(q.roll);
+    var bar=document.getElementById('lvlbar'),bub=document.getElementById('lvlbub');
+    bar.style.display=flat?'none':'block';bub.style.display=flat?'block':'none';
+    var zone=bar.querySelector('.lvl-zone');zone.style.left=(50-q.lim/15*50)+'%';zone.style.width=(q.lim/15*100)+'%';
+    var dot=document.getElementById('lvld');dot.style.left=(50+Math.max(-15,Math.min(15,q.pitch))/15*50)+'%';dot.className='lvl-dot '+cls;
+    var bd=document.getElementById('bubd');
+    bd.style.left=(50+Math.max(-15,Math.min(15,q.roll))/15*50)+'%';bd.style.top=(50-Math.max(-15,Math.min(15,q.pitch))/15*50)+'%';bd.className='lvl-dot bub '+cls;
+    var bz=bub.querySelector('.bub-zone');bz.style.width=bz.style.height=(q.lim/15*100)+'%';
+    var o1=document.getElementById('o-pitch'),o2=document.getElementById('o-roll');if(o1)o1.textContent=fmtA(S.demo.pitch);if(o2)o2.textContent=fmtA(S.demo.roll);
+  }
+  var tcls=q.ok?'ok':((Math.abs(q.pitch)<=q.lim*2&&Math.abs(q.roll)<=q.lim*2&&q.face)?'warn':'bad');
+  var mx=Math.abs(q.pitch)>=Math.abs(q.roll)?q.pitch:q.roll;
+  var tchip=chipHTML(tcls,q.ok?'✓':'!',(flat?'평평 ':'수평 ')+(q.face?fmtA(mx):'뒤집힘'));
   if(!live){
-    if(!vfm.firstChild)vfm.innerHTML=scene(CUTS[S.cut].good);
-    chips.innerHTML=['수평','배경','자','크기','흐림'].map(function(l){return chipHTML('','·',l);}).join('');
-    if(hint&&!hint.textContent){hint.className='hint';hint.textContent='찍으면 화면이 바로 검사해요. 흰 종이와 자를 먼저 준비해 주세요.';}
+    chips.innerHTML=tchip+['배경','자','크기','흐림'].map(function(l){return chipHTML('','·',l);}).join('');
+    hint.className='hint';hint.textContent=q.msg||'찍으면 화면이 바로 검사해요. 흰 종이와 자를 먼저 준비해 주세요.';
     if(shut)shut.className='shutter';
     return;
   }
   /* 실시간 카메라: 읽을 수 있는 것만 바로 보여 준다 */
-  var lvl=document.getElementById('lvl'),a=S.sensor.on?sensorTilt(S.cut):null,okT=true,bad=null;
-  if(lvl)lvl.style.display=S.sensor.on?'block':'none';
-  var ch='';
-  if(a!=null){
-    okT=Math.abs(a)<=3;var cls=okT?'ok':(Math.abs(a)<=8?'warn':'bad');
-    ch+=chipHTML(cls,okT?'✓':'!','수평 '+fmtA(a));
-    var dot=document.getElementById('lvld');dot.style.left=(50+Math.max(-15,Math.min(15,a))/15*50)+'%';dot.className='lvl-dot '+cls;
-    document.getElementById('lvla').textContent=fmtA(a);document.getElementById('lvlt').textContent=S.cut===3?'바닥과 평평하게':'눈높이 수평';
-    if(!okT)bad='기울기가 '+fmtA(a)+' 예요. 병 가운데 높이에서 수평으로 맞춰 주세요(±3° 안).';
-  }else ch+=chipHTML('','·','수평');
+  var bad=null,ch='';
+  if(S.sensor.on){ch+=tchip;if(!q.ok)bad=q.msg;}else ch+=chipHTML('','·',flat?'평평':'수평');
   ch+=chipHTML(S.live.bg?'ok':'bad',S.live.bg?'✓':'!','배경');
   ch+=chipHTML('','·','자')+chipHTML('','·','크기');
   ch+=chipHTML(S.live.blur?'ok':'bad',S.live.blur?'✓':'!','흐림');
   chips.innerHTML=ch;
   if(!S.live.bg&&!bad)bad='배경이 복잡하거나 흰색이 아니에요. 흰 종이를 깔아 주세요.';
   if(!S.live.blur&&!bad)bad='화면이 흔들려요. 두 손으로 잡아 주세요.';
-  if(hint){if(bad){hint.className='hint';hint.textContent=bad;}else{hint.className='hint good';hint.textContent='좋아요! 지금 찍으세요. 자와 병 크기는 찍은 뒤에 확인해요.';}}
+  if(hint){if(bad){hint.className='hint';hint.textContent=bad;}else{hint.className='hint good';hint.textContent='좋아요! 지금 찍으세요. 자와 크기는 찍은 뒤에 확인해요.';}}
   if(shut)shut.className='shutter'+(bad?'':' ready');
 }
 function shutter(){
@@ -702,7 +784,7 @@ function tapPhoto(ph,e){
   var sh=S.shots[S.cut];if(!sh||!sh.a||sh.pts.length>=2)return;
   var r=ph.getBoundingClientRect(),fx=Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)),fy=Math.min(1,Math.max(0,(e.clientY-r.top)/r.height));
   sh.pts.push([fx,fy]);
-  if(sh.pts.length===2){sh.sharp=calcSharp(sh.cv,sh.pts);}
+  if(sh.pts.length===2){sh.sharp=calcSharp(sh.cv,sharpPts(sh));}
   renderC();
 }
 function renderC(){
@@ -713,13 +795,15 @@ function renderC(){
   var ov='';
   if(needPts&&sh.pts.length){
     var P=sh.pts;
-    if(P.length===2)ov+='<svg class="tap-line" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><line x1="'+(P[0][0]*100)+'" y1="'+(P[0][1]*100)+'" x2="'+(P[1][0]*100)+'" y2="'+(P[1][1]*100)+'" vector-effect="non-scaling-stroke"/></svg>';
+    if(P.length===2&&i===3){var gc=geomCircle(sh);ov+='<span class="tap-circle" style="left:'+(P[0][0]*100)+'%;top:'+(P[0][1]*100)+'%;width:'+(2*gc.r/sh.cv.width*100)+'%"></span>';}
+    else if(P.length===2)ov+='<svg class="tap-line" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><line x1="'+(P[0][0]*100)+'" y1="'+(P[0][1]*100)+'" x2="'+(P[1][0]*100)+'" y2="'+(P[1][1]*100)+'" vector-effect="non-scaling-stroke"/></svg>';
     P.forEach(function(q,k){ov+='<span class="tap-pt" style="left:'+(q[0]*100)+'%;top:'+(q[1]*100)+'%"><b>'+(k+1)+'</b></span>';});
   }
   var guideTxt='';
   if(needPts){
     var n=sh.pts.length;
-    guideTxt='<div class="tapguide'+(n===2?' done':'')+'"><span>'+(n===0?'① 사진에서 병 위끝을 눌러 주세요':n===1?'② 이제 병 아래끝을 눌러 주세요':'두 점으로 크기와 기울기를 계산했어요')+'</span>'+(n?'<button type="button" class="yb" data-act="reset">점 다시 누르기</button>':'')+'</div>';
+    var gt=i===3?['① 사진에서 뚜껑 가운데를 눌러 주세요','② 이제 뚜껑 테두리를 눌러 주세요','동그라미로 크기와 가운데를 계산했어요']:['① 사진에서 병 위끝을 눌러 주세요','② 이제 병 아래끝을 눌러 주세요','두 점으로 크기와 기울기를 계산했어요'];
+    guideTxt='<div class="tapguide'+(n===2?' done':'')+'"><span>'+gt[n]+'</span>'+(n?'<button type="button" class="yb" data-act="reset">점 다시 누르기</button>':'')+'</div>';
   }
   var vcls=pass?'ok':'no',vt=pass?'좋은 사진이에요':(no.length?no.length+'가지만 고치면 돼요':'확인할 것이 남았어요');
   var vs=pass?'5가지 검사를 모두 통과했어요.':(no.length?'아래 이유를 보고 다시 찍어 주세요.':'사진 위에서 두 점을 누르고, 자가 보이는지 알려 주세요.');
@@ -807,7 +891,8 @@ document.addEventListener('click',function(e){
   else if(k==='restart'){S.shots=[];S.dims={h:'',d:'',c:''};S.file='';S.req=false;S.cut=0;S.screen='A';render();}
 });
 document.addEventListener('input',function(e){
-  var t=e.target;
+  var t=e.target,dk=t.getAttribute&&t.getAttribute('data-demo');
+  if(dk){S.demo[dk]=parseFloat(t.value);updateB();return;}
   var dm=t.getAttribute&&t.getAttribute('data-dim');
   if(dm){var v=t.value.replace(/[^0-9.]/g,'');if(v!==t.value)t.value=v;S.dims[dm]=v;checkDims();document.getElementById('dnote').innerHTML=dimNote();}
 });

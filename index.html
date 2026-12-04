@@ -238,6 +238,16 @@ input[type=range]:focus-visible{outline:3px solid #86c9b0;outline-offset:2px;bor
 .vf-tag{position:absolute;left:12px;bottom:12px;background:rgba(20,28,24,.66);color:#fff;font-size:12px;font-weight:700;border-radius:999px;padding:4px 10px}
 .steps-how{margin:0;padding-left:20px;font-size:14.5px;color:var(--mute);display:grid;gap:6px}
 .photo-note{text-align:center;font-size:13px;color:var(--mute);margin-top:8px}
+
+.photo.tapping{cursor:crosshair}
+.photo img{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.tap-line{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.tap-line line{stroke:#23d18b;stroke-width:3;stroke-dasharray:8 6}
+.tap-pt{position:absolute;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;border:3px solid #23d18b;background:rgba(20,28,24,.55);display:grid;place-items:center;pointer-events:none;z-index:3}
+.tap-pt b{color:#fff;font-size:14px;line-height:1}
+.tapguide{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:var(--acc-soft);color:var(--acc-d);border-radius:14px;padding:10px 12px;margin-bottom:10px;font-weight:700;font-size:15px}
+.tapguide.done{background:var(--chip-bg);color:var(--mute)}
+.tapguide .yb{min-height:38px;padding:0 12px;font-size:14px}
 </style>
 </head>
 <body>
@@ -438,8 +448,8 @@ function analyse(){
   /* 실시간 카메라일 때만: 배경·흐림을 가볍게 계속 읽는다 */
   if(!isLive()||!video.videoWidth)return;
   try{
-    var cv=drawScaled(video,video.videoWidth,video.videoHeight,240),a=analyzeCanvas(cv);
-    S.live.bg=a.bg;S.live.blur=a.sharp;updateB();
+    var cv=drawScaled(video,video.videoWidth,video.videoHeight,320);
+    S.live.bg=bgCheck(cv).ok;S.live.blur=calcSharp(cv,null).ok;updateB();
   }catch(e){}
 }
 function stopLoop(){if(S.timer){clearInterval(S.timer);S.timer=null;}}
@@ -458,92 +468,93 @@ function slopeDeg(pts){
   return v?Math.atan(c/v)*180/Math.PI:null;
 }
 /* 아래 기준값들은 짐작이다(실제 사진으로 다듬어야 함). 화면 문구에는 쓰지 않는다. */
-var TH={bgBright:150,bgSat:40,bgStd:34,diff:34,grad:50,minArea:0.012,lap:40};
-function analyzeCanvas(cv){
-  var W=200,H=Math.max(40,Math.round(W*cv.height/cv.width)),sm=document.createElement('canvas');sm.width=W;sm.height=H;
-  var cx=sm.getContext('2d',{willReadFrequently:true});cx.drawImage(cv,0,0,W,H);
-  var d=cx.getImageData(0,0,W,H).data,N=W*H,gray=new Float32Array(N),i,x,y;
-  for(i=0;i<N;i++){gray[i]=.299*d[i*4]+.587*d[i*4+1]+.114*d[i*4+2];}
-  /* 배경: 가장자리 띠가 밝고, 색이 거의 없고, 고른가 */
-  var bx=Math.round(W*.07),by=Math.round(H*.07),n=0,sr=0,sg=0,sb=0,sgr=0,sq=0,ss=0;
-  for(y=0;y<H;y++)for(x=0;x<W;x++){
-    if(x<bx||x>=W-bx||y<by||y>=H-by){i=y*W+x;var r=d[i*4],g=d[i*4+1],b=d[i*4+2];
-      n++;sr+=r;sg+=g;sb+=b;sgr+=gray[i];sq+=gray[i]*gray[i];ss+=Math.max(r,g,b)-Math.min(r,g,b);}}
-  var mr=sr/n,mg=sg/n,mb=sb/n,gm=sgr/n,gs=Math.sqrt(Math.max(0,sq/n-gm*gm)),sat=ss/n;
-  var res={bg:gm>=TH.bgBright&&sat<=TH.bgSat&&gs<=TH.bgStd};
-  /* 병: 배경색과 다르거나 테두리가 센 곳을 모아 가장 큰 덩어리 */
-  var mask=new Uint8Array(N),m2=new Uint8Array(N);
-  for(y=1;y<H-1;y++)for(x=1;x<W-1;x++){i=y*W+x;
-    var df=Math.max(Math.abs(d[i*4]-mr),Math.abs(d[i*4+1]-mg),Math.abs(d[i*4+2]-mb));
-    if(df>TH.diff||Math.abs(gray[i+1]-gray[i-1])+Math.abs(gray[i+W]-gray[i-W])>TH.grad)mask[i]=1;}
-  for(y=1;y<H-1;y++)for(x=1;x<W-1;x++){i=y*W+x;if(mask[i]||mask[i-1]||mask[i+1]||mask[i-W]||mask[i+W])m2[i]=1;}
-  var lab=new Int32Array(N),stack=new Int32Array(N),id=0,best=0,bestA=0,bb=null,k,nb=[0,0,0,0];
-  for(i=0;i<N;i++){
-    if(m2[i]&&!lab[i]){
-      id++;var sp=0,area=0,x0=W,x1=0,y0=H,y1=0;stack[sp++]=i;lab[i]=id;
-      while(sp){var pp=stack[--sp];area++;var px=pp%W,py=(pp-px)/W;
-        if(px<x0)x0=px;if(px>x1)x1=px;if(py<y0)y0=py;if(py>y1)y1=py;
-        nb[0]=pp-1;nb[1]=pp+1;nb[2]=pp-W;nb[3]=pp+W;
-        for(k=0;k<4;k++){var q=nb[k];if(q>=0&&q<N&&m2[q]&&!lab[q]){lab[q]=id;stack[sp++]=q;}}}
-      if(area>bestA){bestA=area;best=id;bb={x0:x0,x1:x1,y0:y0,y1:y1};}}}
-  res.found=bestA>=N*TH.minArea;
-  if(res.found){
-    var bw=bb.x1-bb.x0+1,bh=bb.y1-bb.y0+1,horiz=bw>bh*1.3;
-    res.size=horiz?bw/W:bh/H;
-    res.centered=Math.abs((bb.x0+bb.x1)/2/W-.5)<=.15&&Math.abs((bb.y0+bb.y1)/2/H-.5)<=.2;
-    /* 병 테두리(가운데 40~80% 구간)의 기울기 */
-    var A=[],B=[],t0,t1,lo,hi;
-    if(!horiz){
-      t0=bb.y0+Math.round(bh*.4);t1=bb.y0+Math.round(bh*.8);
-      for(y=t0;y<=t1;y++){lo=-1;hi=-1;for(x=bb.x0;x<=bb.x1;x++){if(lab[y*W+x]===best){if(lo<0)lo=x;hi=x;}}if(lo>=0){A.push([y,lo]);B.push([y,hi]);}}
-    }else{
-      t0=bb.x0+Math.round(bw*.4);t1=bb.x0+Math.round(bw*.8);
-      for(x=t0;x<=t1;x++){lo=-1;hi=-1;for(y=bb.y0;y<=bb.y1;y++){if(lab[y*W+x]===best){if(lo<0)lo=y;hi=y;}}if(lo>=0){A.push([x,lo]);B.push([x,hi]);}}
-    }
-    var s1=slopeDeg(A),s2=slopeDeg(B);
-    res.tilt=(s1==null||s2==null)?null:(s1+s2)/2;
-  }
-  /* 흐림: 병이 있는 부분의 회색조 라플라시안 분산 */
-  var BW=480,BH=Math.max(60,Math.round(BW*cv.height/cv.width)),bc=document.createElement('canvas');bc.width=BW;bc.height=BH;
-  var bx2=bc.getContext('2d',{willReadFrequently:true});bx2.drawImage(cv,0,0,BW,BH);
-  var bd=bx2.getImageData(0,0,BW,BH).data,bg2=new Float32Array(BW*BH);
-  for(i=0;i<BW*BH;i++){bg2[i]=.299*bd[i*4]+.587*bd[i*4+1]+.114*bd[i*4+2];}
-  var rx0=1,ry0=1,rx1=BW-2,ry1=BH-2;
-  if(res.found){var fx=BW/W,fy=BH/H;rx0=Math.max(1,Math.floor((bb.x0-4)*fx));rx1=Math.min(BW-2,Math.ceil((bb.x1+4)*fx));ry0=Math.max(1,Math.floor((bb.y0-4)*fy));ry1=Math.min(BH-2,Math.ceil((bb.y1+4)*fy));}
-  var sL=0,sL2=0,cL=0;
-  for(y=ry0;y<=ry1;y++)for(x=rx0;x<=rx1;x++){i=y*BW+x;var l=4*bg2[i]-bg2[i-1]-bg2[i+1]-bg2[i-BW]-bg2[i+BW];sL+=l;sL2+=l*l;cL++;}
-  var vL=cL?sL2/cL-(sL/cL)*(sL/cL):0;
-  res.lap=vL;res.sharp=vL>=TH.lap;
-  return res;
+var TH={bgBright:200,bgSat:30,bgSpread:30,bgEdge:.06,ratio:.6,minLap:5};
+function median(a){a.sort(function(x,y){return x-y;});return a.length?a[a.length>>1]:0;}
+function grayOf(cv,W){
+  var H=Math.max(40,Math.round(W*cv.height/cv.width)),c=document.createElement('canvas');c.width=W;c.height=H;
+  var x=c.getContext('2d',{willReadFrequently:true});x.drawImage(cv,0,0,W,H);
+  var d=x.getImageData(0,0,W,H).data,g=new Float32Array(W*H);
+  for(var i=0;i<W*H;i++){g[i]=.299*d[i*4]+.587*d[i*4+1]+.114*d[i*4+2];}
+  return {W:W,H:H,g:g,d:d};
 }
-function evaluatePhoto(cut,a,ruler){
-  var it=[],t=a.tilt;
+/* 배경: 가장자리 띠가 밝은 흰색이고, 색이 없고, 위·아래·좌·우가 같은 색이고, 무늬·구멍이 없어야 흰 종이 */
+function bgCheck(cv){
+  var o=grayOf(cv,200),W=o.W,H=o.H,g=o.g,d=o.d,bx=Math.round(W*.07),by=Math.round(H*.07),x,y,i;
+  var top=[],bot=[],lef=[],rig=[],all=[],sat=0,n=0,edge=0;
+  for(y=0;y<H;y++)for(x=0;x<W;x++){
+    if(!(x<bx||x>=W-bx||y<by||y>=H-by))continue;
+    i=y*W+x;all.push(g[i]);n++;
+    sat+=Math.max(d[i*4],d[i*4+1],d[i*4+2])-Math.min(d[i*4],d[i*4+1],d[i*4+2]);
+    if(y<by)top.push(g[i]);else if(y>=H-by)bot.push(g[i]);else if(x<bx)lef.push(g[i]);else rig.push(g[i]);
+    if(x>0&&x<W-1&&y>0&&y<H-1&&Math.abs(g[i+1]-g[i-1])+Math.abs(g[i+W]-g[i-W])>40)edge++;
+  }
+  var ms=[median(top),median(bot),median(lef),median(rig)],spread=Math.max.apply(null,ms)-Math.min.apply(null,ms);
+  var bright=median(all),satM=sat/n,ef=edge/n,why=[];
+  if(bright<TH.bgBright)why.push('흰색보다 어두워요');
+  if(satM>TH.bgSat)why.push('색이 섞여 있어요');
+  if(spread>TH.bgSpread)why.push('위아래·좌우 색이 서로 달라요');
+  if(ef>TH.bgEdge)why.push('무늬나 구멍이 보여요');
+  return {ok:!why.length,why:why,m:{bright:bright,sat:satM,spread:spread,edge:ef}};
+}
+function lapVarOf(g,w,h){
+  var s=0,s2=0,c=0,x,y,i,l;
+  for(y=2;y<h-2;y++)for(x=2;x<w-2;x++){i=y*w+x;l=4*g[i]-g[i-1]-g[i+1]-g[i-w]-g[i+w];s+=l;s2+=l*l;c++;}
+  return c?s2/c-(s/c)*(s/c):0;
+}
+/* 흐림: 병 둘레(두 점 사이 띠)의 회색조 라플라시안 분산이, 살짝 번지게 한 뒤 얼마나 줄어드는지 본다(선명하면 많이 줄고 흐리면 덜 줄어든다) */
+function calcSharp(cv,pts){
+  var o=grayOf(cv,800),W=o.W,H=o.H,x0,y0,x1,y1;
+  if(pts&&pts.length===2){
+    var ax=pts[0][0]*W,ay=pts[0][1]*H,bx=pts[1][0]*W,by=pts[1][1]*H,len=Math.sqrt((bx-ax)*(bx-ax)+(by-ay)*(by-ay)),m=Math.max(.12*len,24);
+    x0=Math.min(ax,bx)-m;x1=Math.max(ax,bx)+m;y0=Math.min(ay,by)-m;y1=Math.max(ay,by)+m;
+  }else{x0=W*.2;x1=W*.8;y0=H*.2;y1=H*.8;}
+  x0=Math.max(0,Math.round(x0));y0=Math.max(0,Math.round(y0));x1=Math.min(W-1,Math.round(x1));y1=Math.min(H-1,Math.round(y1));
+  var w=x1-x0+1,h=y1-y0+1,r=new Float32Array(w*h),b=new Float32Array(w*h),x,y,i,dx,dy;
+  if(w<8||h<8)return {ok:false,ratio:1,v1:0};
+  for(y=0;y<h;y++)for(x=0;x<w;x++){r[y*w+x]=o.g[(y0+y)*W+x0+x];}
+  for(y=1;y<h-1;y++)for(x=1;x<w-1;x++){var s=0;for(dy=-1;dy<=1;dy++)for(dx=-1;dx<=1;dx++){s+=r[(y+dy)*w+x+dx];}b[y*w+x]=s/9;}
+  var v1=lapVarOf(r,w,h),v2=lapVarOf(b,w,h),ratio=v1>0?v2/v1:1;
+  return {ok:v1>=TH.minLap&&ratio<TH.ratio,ratio:ratio,v1:v1};
+}
+/* 사람이 누른 두 점으로 크기·가운데·기울기를 계산 */
+function geom(sh){
+  var W=sh.cv.width,H=sh.cv.height,p=sh.pts,dx=(p[1][0]-p[0][0])*W,dy=(p[1][1]-p[0][1])*H,vert=Math.abs(dy)>=Math.abs(dx),size,tilt;
+  if(vert){if(dy<0){dx=-dx;dy=-dy;}size=dy/H;tilt=Math.atan(dx/dy)*180/Math.PI;}
+  else{if(dx<0){dx=-dx;dy=-dy;}size=dx/W;tilt=Math.atan(dy/dx)*180/Math.PI;}
+  var mx=(p[0][0]+p[1][0])/2,my=(p[0][1]+p[1][1])/2;
+  return {size:size,tilt:tilt,centered:Math.abs(mx-.5)<=.15&&Math.abs(my-.5)<=.2,vert:vert};
+}
+function evaluatePhoto(sh){
+  var cut=sh.cut,a=sh.a,has=sh.pts.length===2,g=has?geom(sh):null,it=[],askPt='병 위끝 → 아래끝을 사진에서 눌러 주세요';
   /* 기울기 */
   if(cut===3||cut===5){it.push({k:'tilt',label:'수평',st:'ok',msg:cut===3?'위에서 찍는 컷이라 기울기는 보지 않아요':'라벨·도면 컷은 기울기를 보지 않아요'});}
-  else if(t==null){it.push({k:'tilt',label:'수평',st:'ok',msg:'병 테두리를 찾지 못해 기울기는 보지 못했어요(사진으로 짐작)'});}
   else{
-    var ok=Math.abs(t)<=3,tag=a.sensor?'':'(사진으로 짐작)';
-    it.push({k:'tilt',label:'수평',st:ok?'ok':'no',msg:ok?'기울기 약 '+fmtA(t)+' — 좋아요'+tag:'병이 약 '+fmtA(t)+' 기울어 보여요'+tag+'. 병 가운데 높이에서 수평으로 들고 다시 찍어 주세요'});}
+    var t=a.sensor?a.tilt:(has?g.tilt:null);
+    if(t==null){it.push({k:'tilt',label:'수평',st:'ask',msg:askPt});}
+    else{var ok=Math.abs(Math.round(t*10)/10)<=3,tag=a.sensor?'':'(사진으로 짐작)';
+      it.push({k:'tilt',label:'수평',st:ok?'ok':'no',msg:ok?'기울기 약 '+fmtA(t)+' — 좋아요'+tag:'병이 약 '+fmtA(t)+' 기울어 보여요'+tag+'. 병 가운데 높이에서 수평으로 들고 다시 찍어 주세요'});}
+  }
   /* 배경 */
-  it.push({k:'bg',label:'배경',st:a.bg?'ok':'no',msg:a.bg?'흰 종이 배경이에요':'배경이 복잡하거나 흰색이 아니에요. 흰 종이를 깔아 주세요'});
+  it.push({k:'bg',label:'배경',st:a.bg?'ok':'no',msg:a.bg?'흰 종이 배경이에요':'배경이 흰 종이가 아니에요 — '+a.why.slice(0,2).join(', ')+'. 흰 종이를 깔아 주세요'});
   /* 자: 사람이 알려 줌 */
   if(cut===5){it.push({k:'ruler',label:'자',st:'ok',msg:'라벨·도면 컷은 자를 보지 않아요'});}
-  else if(ruler===true){it.push({k:'ruler',label:'자',st:'ok',msg:'자가 보여요',yn:true});}
-  else if(ruler===false){it.push({k:'ruler',label:'자',st:'no',msg:'자가 안 보여요. 병 옆에 세워서 다시 찍어 주세요',yn:true});}
+  else if(sh.ruler===true){it.push({k:'ruler',label:'자',st:'ok',msg:'자가 보여요',yn:true});}
+  else if(sh.ruler===false){it.push({k:'ruler',label:'자',st:'no',msg:'자가 안 보여요. 병 옆에 세워서 다시 찍어 주세요',yn:true});}
   else{it.push({k:'ruler',label:'자',st:'ask',msg:'사진에 자가 보이나요? 아래에서 눌러 주세요',yn:true});}
   /* 크기·가운데 */
   if(cut===5){it.push({k:'size',label:'크기',st:'ok',msg:'라벨·도면 컷은 크기를 보지 않아요'});}
-  else if(!a.found){it.push({k:'size',label:'크기',st:'no',msg:'병이 잘 보이지 않아요. 흰 종이 위에 놓고 화면 가운데에 크게 찍어 주세요'});}
+  else if(!has){it.push({k:'size',label:'크기',st:'ask',msg:askPt});}
   else{
-    var p=Math.round(a.size*100),okS=a.size>=.5&&a.size<=.8;
-    if(!okS)it.push({k:'size',label:'크기',st:'no',msg:a.size<.5?'병이 화면의 약 '+p+'% 로 작아요. 조금 더 가까이 가 주세요':'병이 화면의 약 '+p+'% 로 너무 커요. 조금 뒤로 물러나 주세요'});
-    else if(!a.centered)it.push({k:'size',label:'크기',st:'no',msg:'크기는 맞지만(약 '+p+'%) 가운데에서 벗어났어요. 병을 화면 가운데에 놓아 주세요'});
+    var p=Math.round(g.size*100),okS=g.size>=.5&&g.size<=.8;
+    if(!okS)it.push({k:'size',label:'크기',st:'no',msg:g.size<.5?'병이 화면의 약 '+p+'% 로 작아요. 조금 더 가까이 가 주세요':'병이 화면의 약 '+p+'% 로 너무 커요. 조금 뒤로 물러나 주세요'});
+    else if(!g.centered)it.push({k:'size',label:'크기',st:'no',msg:'크기는 맞지만(약 '+p+'%) 가운데에서 벗어났어요. 병을 화면 가운데에 놓아 주세요'});
     else it.push({k:'size',label:'크기',st:'ok',msg:'병이 화면의 약 '+p+'% 이고 가운데에 있어요 — 딱 좋아요'});}
   /* 흐림 */
-  it.push({k:'blur',label:'흐림',st:a.sharp?'ok':'no',msg:a.sharp?'선명해요':'흔들렸거나 초점이 안 맞아요. 두 손으로 잡고 숨을 멈춘 채 다시 찍어 주세요'});
+  if(sh.sharp==null){it.push({k:'blur',label:'흐림',st:'ask',msg:askPt});}
+  else{it.push({k:'blur',label:'흐림',st:sh.sharp.ok?'ok':'no',msg:sh.sharp.ok?'선명해요':'흔들렸거나 초점이 안 맞아요. 두 손으로 잡고 숨을 멈춘 채 다시 찍어 주세요'});}
   return it;
 }
-function itemsOf(sh){return sh.a?evaluatePhoto(sh.cut,sh.a,sh.ruler):sh.items;}
+function itemsOf(sh){return sh.a?evaluatePhoto(sh):sh.items;}
 function stOf(x){return x.st||(x.ok?'ok':'no');}
 function passOf(sh){return itemsOf(sh).every(function(x){return stOf(x)==='ok';});}
 function statusText(sh){
@@ -553,10 +564,11 @@ function statusText(sh){
   return '통과';
 }
 function finishPhoto(cv,live){
-  var a=analyzeCanvas(cv);
+  var b=bgCheck(cv),a={bg:b.ok,why:b.why,m:b.m};
   if(live&&S.sensor.on){a.sensor=true;a.tilt=sensorTilt(S.cut);}
-  S.shots[S.cut]={url:cv.toDataURL('image/jpeg',.85),a:a,ruler:null,cut:S.cut};
-  go('C');
+  var sh={url:cv.toDataURL('image/jpeg',.85),cv:cv,a:a,pts:[],ruler:null,cut:S.cut,sharp:null};
+  if(S.cut===5)sh.sharp=calcSharp(cv,null);
+  S.shots[S.cut]=sh;go('C');
 }
 fileIn.addEventListener('change',function(){
   var f=fileIn.files&&fileIn.files[0];if(!f)return;       /* 취소하면 그대로 둔다 */
@@ -686,21 +698,40 @@ function shutter(){
 }
 
 /* C: 검사 결과 */
+function tapPhoto(ph,e){
+  var sh=S.shots[S.cut];if(!sh||!sh.a||sh.pts.length>=2)return;
+  var r=ph.getBoundingClientRect(),fx=Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)),fy=Math.min(1,Math.max(0,(e.clientY-r.top)/r.height));
+  sh.pts.push([fx,fy]);
+  if(sh.pts.length===2){sh.sharp=calcSharp(sh.cv,sh.pts);}
+  renderC();
+}
 function renderC(){
-  var i=S.cut,sh=S.shots[i],c=CUTS[i],items=itemsOf(sh),photo=!!sh.a;
+  var i=S.cut,sh=S.shots[i],c=CUTS[i],items=itemsOf(sh),photo=!!sh.a,needPts=photo&&i!==5;
   var no=items.filter(function(x){return stOf(x)==='no';}),ask=items.filter(function(x){return stOf(x)==='ask';});
   var pass=!no.length&&!ask.length,lastCut=i===5;
-  var img=sh.url?'<img src="'+sh.url+'" alt="찍은 사진">':scene(sh.o);
-  var vcls=pass?'ok':'no',vt=pass?'좋은 사진이에요':(no.length?no.length+'가지만 고치면 돼요':'자가 보이는지만 알려 주세요');
-  var vs=pass?'5가지 검사를 모두 통과했어요.':(no.length?'아래 이유를 보고 다시 찍어 주세요.':'나머지 검사는 통과했어요.');
+  var img=sh.url?'<img src="'+sh.url+'" alt="찍은 사진" draggable="false">':scene(sh.o);
+  var ov='';
+  if(needPts&&sh.pts.length){
+    var P=sh.pts;
+    if(P.length===2)ov+='<svg class="tap-line" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><line x1="'+(P[0][0]*100)+'" y1="'+(P[0][1]*100)+'" x2="'+(P[1][0]*100)+'" y2="'+(P[1][1]*100)+'" vector-effect="non-scaling-stroke"/></svg>';
+    P.forEach(function(q,k){ov+='<span class="tap-pt" style="left:'+(q[0]*100)+'%;top:'+(q[1]*100)+'%"><b>'+(k+1)+'</b></span>';});
+  }
+  var guideTxt='';
+  if(needPts){
+    var n=sh.pts.length;
+    guideTxt='<div class="tapguide'+(n===2?' done':'')+'"><span>'+(n===0?'① 사진에서 병 위끝을 눌러 주세요':n===1?'② 이제 병 아래끝을 눌러 주세요':'두 점으로 크기와 기울기를 계산했어요')+'</span>'+(n?'<button type="button" class="yb" data-act="reset">점 다시 누르기</button>':'')+'</div>';
+  }
+  var vcls=pass?'ok':'no',vt=pass?'좋은 사진이에요':(no.length?no.length+'가지만 고치면 돼요':'확인할 것이 남았어요');
+  var vs=pass?'5가지 검사를 모두 통과했어요.':(no.length?'아래 이유를 보고 다시 찍어 주세요.':'사진 위에서 두 점을 누르고, 자가 보이는지 알려 주세요.');
   var lis=items.map(function(x){
     var st=stOf(x),ic=st==='ok'?'✓':(st==='ask'?'?':'!'),lb=st==='ok'?'통과':(st==='ask'?'알려 주세요':'다시'),extra='';
     if(photo&&x.yn){extra='<div class="yn" role="group" aria-label="자가 보이나요?"><button type="button" class="yb'+(sh.ruler===true?' on':'')+'" data-act="rul" data-v="1" aria-pressed="'+(sh.ruler===true)+'">예, 보여요</button><button type="button" class="yb'+(sh.ruler===false?' on':'')+'" data-act="rul" data-v="0" aria-pressed="'+(sh.ruler===false)+'">아니오</button></div>';}
-    return '<li class="'+st+'"><span class="ic">'+ic+'</span><div><b>'+x.label+' — '+lb+'</b><span>'+x.msg+'</span>'+extra+'</div></li>';}).join('');
+    return '<li class="'+st+'" data-k="'+(x.k||'')+'"><span class="ic">'+ic+'</span><div><b>'+x.label+' — '+lb+'</b><span>'+x.msg+'</span>'+extra+'</div></li>';}).join('');
   var nextLbl=lastCut?'치수 입력으로':'다음 컷 ('+(i+2)+'/6)';
   var btns=no.length?'<button class="btn primary block" type="button" data-act="retake">다시 찍기</button><button class="btn ghost block" type="button" data-act="next">그래도 '+(lastCut?'치수 입력으로':'다음 컷으로')+'</button>':
     '<button class="btn primary block" type="button" data-act="next">'+nextLbl+'</button><button class="btn ghost block" type="button" data-act="retake">다시 찍기</button>';
-  $main.innerHTML='<section>'+progressHTML()+'<div class="two"><div><div class="photo">'+img+'<span class="stamp">'+c.short+' · 방금 찍은 사진</span></div>'+(photo?'<p class="photo-note">사진은 이 화면 안에서만 쓰여요.</p>':'')+'</div>'+
+  var ar=sh.cv?sh.cv.width+'/'+sh.cv.height:'3/4';
+  $main.innerHTML='<section>'+progressHTML()+'<div class="two"><div>'+guideTxt+'<div class="photo'+(needPts&&sh.pts.length<2?' tapping':'')+'"'+(needPts?' data-tap="1"':'')+' style="aspect-ratio:'+ar+'">'+img+ov+'<span class="stamp">'+c.short+' · 방금 찍은 사진</span></div>'+(photo?'<p class="photo-note">사진은 이 화면 안에서만 쓰여요.</p>':'')+'</div>'+
    '<div><div class="verdict '+vcls+'"><span class="vi">'+(pass?'✓':'!')+'</span><div><b>'+vt+'</b><span>'+vs+'</span></div></div>'+
    '<ul class="items">'+lis+'</ul><div class="btns row">'+btns+'</div></div></div></section>';
 }
@@ -757,6 +788,8 @@ function renderE(){
 
 /* ---------- 이벤트 ---------- */
 document.addEventListener('click',function(e){
+  var ph=e.target.closest('.photo[data-tap]');
+  if(ph&&!e.target.closest('[data-act]')){tapPhoto(ph,e);return;}
   var g=e.target.closest('[data-go]');if(g){go(g.getAttribute('data-go'));return;}
   var a=e.target.closest('[data-act]');if(!a)return;
   var k=a.getAttribute('data-act');
@@ -766,6 +799,7 @@ document.addEventListener('click',function(e){
   else if(k==='next'){if(S.cut<5){S.cut++;S.screen='B';}else{S.screen='D';}render();}
   else if(k==='skip'){S.shots[5]={skipped:true};S.screen='D';render();}
   else if(k==='exitB'){S.screen='A';render();}
+  else if(k==='reset'){var q=S.shots[S.cut];q.pts=[];q.sharp=null;renderC();}
   else if(k==='rul'){S.shots[S.cut].ruler=a.getAttribute('data-v')==='1';renderC();}
   else if(k==='toE'){go('E');}
   else if(k==='toStart'){S.cut=0;S.screen='A';render();}
